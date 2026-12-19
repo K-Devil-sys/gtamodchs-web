@@ -1,16 +1,27 @@
-import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=92e94cce';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=92e94cce';
-import { attachMention } from './mention.js?v=92e94cce';
-import { openReportDialog } from './report.js?v=92e94cce';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=92e94cce';
-import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=92e94cce';
-import { recordView } from './history.js?v=92e94cce';
-import { bindImageViewer } from './image-viewer.js?v=92e94cce';
-import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=92e94cce';
+import { get, post, patch, del, escapeHtml, fmtNum, timeAgo, fmtDate, toast, md, qs, levelOf, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=809e1500';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, icon, boardIcon, badge, topicBadges, isStaff, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=809e1500';
+import { attachMention } from './mention.js?v=809e1500';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=809e1500';
+import { attachCommentImages, refreshLibSaveOpt } from './comment-images.js?v=809e1500';
+import { recordView } from './history.js?v=809e1500';
+import { bindImageViewer } from './image-viewer.js?v=809e1500';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
+
+// 首屏数据、贴纸与布局并行加载：不再先等登录态/主题/等级再取详情
+const stickersPromise = id ? loadStickers() : Promise.resolve([]);
+const dataPromise = id
+  ? get('/api/forum/topics/' + id).then((d) => ({ d }), (e) => ({ e }))
+  : Promise.resolve({ e: new Error('缺少主题编号') });
+
+// 按需加载交互模块（首屏不需要）：举报、编辑器
+async function openReport(type, targetId, label) {
+  const m = await import('./report.js?v=809e1500');
+  m.openReportDialog(type, targetId, label);
+}
+
 const me = await initLayout('forum');
 
 if (!id) {
@@ -27,8 +38,9 @@ let topicData = null;
 const replyView = { onlyOp: false, desc: false };
 
 try {
-  await loadStickers();
-  data = await get('/api/forum/topics/' + id);
+  const [res] = await Promise.all([dataPromise, stickersPromise]);
+  if (res.e) throw res.e;
+  data = res.d;
   render(data);
   recordView('topic', { id: data.topic.id, title: data.topic.title, sub: data.topic.board?.name || '' });
   handleHashJump();
@@ -346,7 +358,7 @@ function renderReplies() {
 
   host.querySelectorAll('.report-reply').forEach((b) => b.addEventListener('click', () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
-    openReportDialog('reply', Number(b.dataset.rid), `回复 @${b.dataset.user}`);
+    openReport('reply', Number(b.dataset.rid), `回复 @${b.dataset.user}`);
   }));
 
   host.querySelectorAll('.del-reply').forEach((b) => b.addEventListener('click', async () => {
@@ -455,7 +467,7 @@ function bindTopicActions(t) {
 
   $('#report-topic')?.addEventListener('click', () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
-    openReportDialog('topic', t.id, '帖子');
+    openReport('topic', t.id, '帖子');
   });
 
   document.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', async () => {
@@ -470,6 +482,7 @@ function bindTopicActions(t) {
   }));
 
   $('#edit-topic')?.addEventListener('click', async () => {
+    const { mdEditorHtml, mountMdEditor } = await import('./md-editor.js?v=809e1500');
     await formModal({
       title: '编辑主题',
       subtitle: '修改标题与正文，保存后立即生效',

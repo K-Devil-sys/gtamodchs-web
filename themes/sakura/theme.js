@@ -8,7 +8,8 @@
  *
  * 页面本身不需要任何改动 —— 主题通过 ui.js 暴露的 setRenderer 接管渲染。
  */
-import { setRenderer, defaultResCard } from '../../js/ui.js';
+// 由 ui.js 暴露同一份模块实例，避免 theme.js 再下载一份无指纹的 ui.js
+const ui = (typeof window !== 'undefined' && window.__nebulaUi) || null;
 
 /* ---------------- 线性图标 ---------------- */
 const P = {
@@ -78,6 +79,9 @@ ${PETAL}
 
 /* ---------------- 挂载 ---------------- */
 export function apply() {
+  if (!ui) return;
+  const { setRenderer, defaultResCard } = ui;
+
   // 分类图标
   setRenderer('catIcon', (cat) => svg(pathFor(cat)));
 

@@ -767,17 +767,17 @@ function seo_body_html(string $file, int $id, string $slug): string
             $content = seo_plain_content((string) ($r['content'] ?? ''));
             $summary = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($r['summary'] ?? ''))));
             $parts = [];
-            $parts[] = '<article itemscope itemtype="https://schema.org/DigitalDocument">';
-            $parts[] = '<h1 itemprop="name">' . $e($r['title']) . '</h1>';
-            if ($summary !== '') $parts[] = '<p itemprop="description">' . $e($summary) . '</p>';
+            $parts[] = '<article class="card card-pad seo-fallback" itemscope itemtype="https://schema.org/DigitalDocument">';
+            $parts[] = '<h1 class="detail-title" itemprop="name">' . $e($r['title']) . '</h1>';
             $metaBits = [];
             if (!empty($r['cat_name'])) $metaBits[] = '分类：' . $e($r['cat_name']);
             if (!empty($r['username'])) $metaBits[] = '作者：' . $e($r['username']);
             if (!empty($r['version'])) $metaBits[] = '版本：' . $e($r['version']);
             $metaBits[] = '来源：' . $e($name);
-            $parts[] = '<p class="seo-meta">' . implode(' · ', $metaBits) . '</p>';
-            if ($content !== '') $parts[] = '<div itemprop="text">' . $content . '</div>';
-            $parts[] = '<p><a href="' . $e(rtrim(site_base_url(), '/') . '/resources.html') . '">返回资源库</a></p>';
+            $parts[] = '<p class="seo-fallback-meta">' . implode(' · ', $metaBits) . '</p>';
+            if ($summary !== '') $parts[] = '<p class="seo-fallback-summary" itemprop="description">' . $e($summary) . '</p>';
+            if ($content !== '') $parts[] = '<div class="md-body" itemprop="text">' . $content . '</div>';
+            $parts[] = '<p class="seo-fallback-back"><a href="' . $e(rtrim(site_base_url(), '/') . '/resources.html') . '">返回资源库</a></p>';
             $parts[] = '</article>';
             return implode("\n", $parts);
         } catch (Throwable $e) {
@@ -798,16 +798,16 @@ function seo_body_html(string $file, int $id, string $slug): string
             if (!$t) return '';
             $content = seo_plain_content((string) ($t['content'] ?? ''));
             $parts = [];
-            $parts[] = '<article itemscope itemtype="https://schema.org/DiscussionForumPosting">';
-            $parts[] = '<h1 itemprop="headline">' . $e($t['title']) . '</h1>';
+            $parts[] = '<article class="card card-pad seo-fallback" itemscope itemtype="https://schema.org/DiscussionForumPosting">';
+            $parts[] = '<h1 class="post-title" itemprop="headline">' . $e($t['title']) . '</h1>';
             $metaBits = [];
             if (!empty($t['board_name'])) $metaBits[] = '板块：' . $e($t['board_name']);
             if (!empty($t['username'])) $metaBits[] = '作者：' . $e($t['username']);
             if (!empty($t['created_at'])) $metaBits[] = '发布于：' . $e(substr((string) $t['created_at'], 0, 10));
             $metaBits[] = '来源：' . $e($name);
-            $parts[] = '<p class="seo-meta">' . implode(' · ', $metaBits) . '</p>';
-            if ($content !== '') $parts[] = '<div itemprop="text">' . $content . '</div>';
-            $parts[] = '<p><a href="' . $e(rtrim(site_base_url(), '/') . '/forum.html') . '">返回社区论坛</a></p>';
+            $parts[] = '<p class="seo-fallback-meta">' . implode(' · ', $metaBits) . '</p>';
+            if ($content !== '') $parts[] = '<div class="md-body" itemprop="text">' . $content . '</div>';
+            $parts[] = '<p class="seo-fallback-back"><a href="' . $e(rtrim(site_base_url(), '/') . '/forum.html') . '">返回社区论坛</a></p>';
             $parts[] = '</article>';
             return implode("\n", $parts);
         } catch (Throwable $e) {
@@ -835,46 +835,117 @@ function seo_plain_content(string $content): string
     $out = [];
     $inCode = false;
     $buf = [];
+    $listType = '';
+    $tableRows = [];
+    $tableHasHead = false;
     $limit = 12000; // 正文字符上限，够爬虫理解主题即可
+    $used = 0;
+    $esc = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 
-    $flush = static function () use (&$out, &$buf) {
+    $flush = static function () use (&$out, &$buf, $esc) {
         $text = trim(implode(' ', $buf));
-        if ($text !== '') $out[] = '<p>' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p>';
+        if ($text !== '') $out[] = '<p>' . $esc($text) . '</p>';
         $buf = [];
+    };
+    $closeList = static function () use (&$out, &$listType) {
+        if ($listType !== '') {
+            $out[] = "</{$listType}>";
+            $listType = '';
+        }
+    };
+    $closeTable = static function () use (&$out, &$tableRows, &$tableHasHead, $esc) {
+        if (!$tableRows) return;
+        $html = '<div class="md-table"><table>';
+        if ($tableHasHead) {
+            $head = array_shift($tableRows);
+            $html .= '<thead><tr>' . implode('', array_map(static fn($c) => '<th>' . $esc($c) . '</th>', $head)) . '</tr></thead>';
+        }
+        $html .= '<tbody>';
+        foreach ($tableRows as $cells) {
+            $html .= '<tr>' . implode('', array_map(static fn($c) => '<td>' . $esc($c) . '</td>', $cells)) . '</tr>';
+        }
+        $html .= '</tbody></table></div>';
+        $out[] = $html;
+        $tableRows = [];
+        $tableHasHead = false;
+    };
+    $closeBlocks = static function () use ($flush, $closeList, $closeTable) {
+        $flush();
+        $closeList();
+        $closeTable();
     };
 
     foreach ($lines as $line) {
         $line = rtrim($line);
         if (preg_match('/^\s*```/', $line)) {
-            $flush();
+            $closeBlocks();
             $inCode = !$inCode;
             continue;
         }
         if ($inCode) {
             $buf[] = $line;
+            $used += mb_strlen($line);
+            if ($used >= $limit) break;
             continue;
         }
         if (trim($line) === '') {
-            $flush();
+            $closeBlocks();
             continue;
         }
         // Markdown 标题：保留文字，用 h2 呈现
         if (preg_match('/^(#{1,6})\s+(.*)$/', $line, $m)) {
-            $flush();
-            $out[] = '<h2>' . htmlspecialchars(trim($m[2]), ENT_QUOTES, 'UTF-8') . '</h2>';
+            $closeBlocks();
+            $out[] = '<h2>' . $esc(trim($m[2])) . '</h2>';
+            $used += mb_strlen($m[2]);
+            if ($used >= $limit) break;
             continue;
         }
         // Markdown 图片：跳过（爬虫读不到图，保留 alt 即可）
         if (preg_match('/^!\[([^\]]*)\]\([^)]*\)\s*$/', $line, $m)) {
-            $buf[] = trim($m[1]);
+            $closeBlocks();
+            $alt = trim($m[1]);
+            if ($alt !== '') $buf[] = $alt;
             continue;
         }
+        $trim = trim($line);
+        // Markdown 表格：保留为真正的表格，首屏回退时也能正常显示
+        if (str_starts_with($trim, '|') && str_ends_with($trim, '|')) {
+            $flush();
+            $closeList();
+            if (preg_match('/^\|?[\s:|\-]+\|?$/', $trim)) {
+                $tableHasHead = count($tableRows) > 0;
+                continue;
+            }
+            $tableRows[] = array_map('trim', explode('|', trim($trim, '|')));
+            $used += mb_strlen($trim);
+            if ($used >= $limit) break;
+            continue;
+        }
+        // Markdown 列表：按 <ul>/<ol> 输出，避免多条内容挤成一段
+        if (preg_match('/^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/u', $line, $m)) {
+            $flush();
+            $closeTable();
+            $type = ($m[2] ?? '') !== '' ? 'ol' : 'ul';
+            if ($listType !== $type) {
+                $closeList();
+                $listType = $type;
+                $out[] = "<{$type}>";
+            }
+            $text = preg_replace('/\[([^\]]+)\]\(([^)]+)\)/u', '$1（$2）', $m[3]) ?? $m[3];
+            $out[] = '<li>' . $esc($text) . '</li>';
+            $used += mb_strlen($text);
+            if ($used >= $limit) break;
+            continue;
+        }
+        $closeList();
+        $closeTable();
         // 链接 [文字](地址) → 文字（地址），裸 HTML 标签一律当文本转义
         $line = preg_replace('/\[([^\]]+)\]\(([^)]+)\)/u', '$1（$2）', $line) ?? $line;
         $buf[] = $line;
-        if (array_sum(array_map('mb_strlen', $buf)) >= $limit) break;
+        $used += mb_strlen($line);
+        if ($used >= $limit) break;
     }
-    $flush();
+    $closeBlocks();
 
     return implode("\n", $out);
 }

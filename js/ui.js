@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=92e94cce';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=809e1500';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=92e94cce';
+import { initCustomSelects } from './select.js?v=809e1500';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=92e94cce').catch((e) => {
+    themeModPromise = import('./theme.js?v=809e1500').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -24,6 +24,9 @@ function themeModule() {
 
 // 顶层兜底：不依赖 theme.js，2.5 秒后一定解除隐藏
 setTimeout(() => document.documentElement.setAttribute('data-ready', '1'), 2500);
+
+// 提前拉起 theme.js（主题脚本），initLayout 时无需再等一次动态导入
+themeModule();
 
 export { escapeHtml, timeAgo, fmtNum };
 
@@ -425,6 +428,11 @@ export function setRenderer(name, fn) {
   RENDERERS[name] = typeof fn === 'function' ? fn : null;
 }
 export function hasRenderer(name) { return !!RENDERERS[name]; }
+
+/* 主题脚本（themes/<id>/theme.js）通过同一个 ui.js 实例取用接口：
+   主题文件不经资源指纹处理，直接 import 会因 URL 不同再下载一份 ui.js，
+   既拖慢首屏，又让 setRenderer 注册到另一份模块里而不生效。 */
+if (typeof window !== 'undefined') window.__nebulaUi = { setRenderer, defaultResCard };
 
 export function icon(name, size = 18) { return iconImpl(name, size); }
 
@@ -994,7 +1002,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=92e94cce')
+    import('./mode-toggle.js?v=809e1500')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 

@@ -3,9 +3,9 @@
  * 与个人主页的区别：封面横幅 + 组织资料带（类型/所在地/成立/负责人）+ 成员与协作资源，
  * 管理员在这里直接编辑资料、邀请成员、任免角色。
  */
-import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=92e94cce';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=92e94cce';
-import { compressImage } from './image-compress.js?v=92e94cce';
+import { get, post, patch, del, api, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs } from './api.js?v=809e1500';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarHtml, orgCoverUrl, orgCoverPos, icon, boardIcon, resCard, pagination, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=809e1500';
+import { compressImage } from './image-compress.js?v=809e1500';
 
 const me = await initLayout('orgs');
 const root = document.querySelector('#org-root');

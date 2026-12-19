@@ -99,8 +99,12 @@ export async function applyTheme(meta) {
   if (id === 'aurora' || THEMES.has(id)) return;
   THEMES.add(id);
 
-  await loadCss(id);
-  await loadJs(id);
+  // theme-boot.php 已在首屏 <head> 阻塞输出了当前主题样式，无需再插一份同样的 CSS；
+  // 没有经过 theme-boot 的页面再回退动态加载。主题脚本与样式可并行。
+  const hasBootCss = !!document.querySelector(
+    'link[rel="stylesheet"][href="theme-boot.php"], link[rel="stylesheet"][href="/theme-boot.php"], link[rel="stylesheet"][href*="theme-boot.php?"]'
+  );
+  await Promise.all([hasBootCss ? null : loadCss(id), loadJs(id)]);
   document.dispatchEvent(new CustomEvent('theme:applied', { detail: { id, mode } }));
 }
 

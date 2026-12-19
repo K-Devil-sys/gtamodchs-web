@@ -1,19 +1,34 @@
-import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=92e94cce';
-import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=92e94cce';
-import { slideVerify } from './slide-verify.js?v=92e94cce';
-import { attachMention } from './mention.js?v=92e94cce';
-import { openReportDialog } from './report.js?v=92e94cce';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=92e94cce';
-import { attachCommentImages } from './comment-images.js?v=92e94cce';
-import { recordView } from './history.js?v=92e94cce';
-import { bindImageViewer } from './image-viewer.js?v=92e94cce';
-import { switchVideoPlayer, embedVideoUrl } from './video-player.js?v=92e94cce';
-import { initVideoUploader } from './video-field.js?v=92e94cce';
-import { mdEditorHtml, mountMdEditor } from './md-editor.js?v=92e94cce';
+import { get, post, patch, del, escapeHtml, fmtNum, fmtSize, timeAgo, fmtDate, toast, md, qs, levelOf, apiUrl, linkifyMentions, linkifyMentionsHtml, plainText } from './api.js?v=809e1500';
+import { initLayout, avatarHtml, userAvatarLink, orgAvatarLink, stars, icon, catIcon, getMe, isStaff, observeReveal, confirmDialog, formModal, siteName, applyPageMeta } from './ui.js?v=809e1500';
+import { attachMention } from './mention.js?v=809e1500';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=809e1500';
+import { attachCommentImages } from './comment-images.js?v=809e1500';
+import { recordView } from './history.js?v=809e1500';
+import { bindImageViewer } from './image-viewer.js?v=809e1500';
+import { switchVideoPlayer, embedVideoUrl } from './video-player.js?v=809e1500';
 
 bindImageViewer();
 const $ = (s) => document.querySelector(s);
 const id = Number(qs('id')) || 0;
+
+// 首屏数据、贴纸与布局并行加载：不再先等登录态/主题/等级再取详情
+const stickersPromise = id ? loadStickers() : Promise.resolve([]);
+const dataPromise = id
+  ? get('/api/resources/' + id).then((d) => ({ d }), (e) => ({ e }))
+  : Promise.resolve({ e: new Error('缺少资源编号') });
+
+// 按需加载交互模块（首屏不需要）：滑块验证、举报、编辑器、视频上传
+let slideVerifyPromise = null;
+async function verifyHuman() {
+  slideVerifyPromise ||= import('./slide-verify.js?v=809e1500');
+  const m = await slideVerifyPromise;
+  return m.slideVerify();
+}
+async function openReport(type, targetId, label) {
+  const m = await import('./report.js?v=809e1500');
+  m.openReportDialog(type, targetId, label);
+}
+
 const me = await initLayout('resources');
 
 if (!id) {
@@ -27,8 +42,9 @@ let commentMention = null;
 let commentImages = null;
 
 try {
-  await loadStickers();
-  data = await get('/api/resources/' + id);
+  const [res] = await Promise.all([dataPromise, stickersPromise]);
+  if (res.e) throw res.e;
+  data = res.d;
   render(data);
   recordView('resource', { id: data.resource.id, title: data.resource.title, sub: data.resource.category?.name || '' });
 } catch (e) {
@@ -538,7 +554,7 @@ function bindActions(d) {
   $('#dl-btn')?.addEventListener('click', async () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
     if (r.externalUrl && !r.hasFile) {
-      const ok = await slideVerify();
+      const ok = await verifyHuman();
       if (!ok) return;
       window.open(r.externalUrl, '_blank', 'noopener');
       return;
@@ -557,7 +573,7 @@ function bindActions(d) {
     }
 
     // 人机验证：所有资源下载都需通过滑块拼图
-    const verified = await slideVerify();
+    const verified = await verifyHuman();
     if (!verified) return;
 
     window.location.href = apiUrl(`/api/resources/${r.id}/file`);
@@ -591,6 +607,10 @@ function bindActions(d) {
   });
 
   $('#edit-btn')?.addEventListener('click', async () => {
+    const [{ mdEditorHtml, mountMdEditor }, { initVideoUploader }] = await Promise.all([
+      import('./md-editor.js?v=809e1500'),
+      import('./video-field.js?v=809e1500'),
+    ]);
     const saved = await formModal({
       title: '编辑资源',
       subtitle: '修改后立即生效；如被隐藏可联系管理员重新审核',
@@ -672,7 +692,7 @@ function bindActions(d) {
 
   $('#report-resource')?.addEventListener('click', () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
-    openReportDialog('resource', r.id, '资源');
+    openReport('resource', r.id, '资源');
   });
 }
 
@@ -714,7 +734,7 @@ function renderComments(list) {
 
   host.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', () => {
     if (!me) return (location.href = 'login.html?next=' + encodeURIComponent(location.pathname + location.search));
-    openReportDialog('resource_comment', Number(b.dataset.report), '资源评论');
+    openReport('resource_comment', Number(b.dataset.report), '资源评论');
   }));
 
   // 评论渲染完成后，如果地址带 #comment-ID（来自通知链接）就滚动定位并高亮

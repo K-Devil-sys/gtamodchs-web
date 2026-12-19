@@ -619,6 +619,19 @@
 .list-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; font-size: 13.5px; color: var(--text-3); }
 
 /* ---------------- 资源详情 ---------------- */
+/* 服务端直出的 SEO 正文（JS 接管前的首屏内容）：沿用正式排版，避免裸标签闪现 */
+.seo-fallback { min-width: 0; }
+.seo-fallback .detail-title, .seo-fallback .post-title { margin: 0; }
+.seo-fallback-meta { margin: 10px 0 0; font-size: 13px; color: var(--text-3); line-height: 1.7; }
+.seo-fallback-summary { margin: 14px 0 0; font-size: 14.5px; color: var(--text-2); line-height: 1.75; }
+.seo-fallback .md-body { margin-top: 18px; }
+.seo-fallback-back { margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13px; }
+.seo-fallback-back a { color: var(--text-brand); }
+@media (max-width: 640px) {
+  .seo-fallback-meta { font-size: 12.5px; }
+  .seo-fallback-summary { font-size: 14px; }
+}
+
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 26px; align-items: start; }
 .detail-aside { min-width: 0; }
 /* 整个右侧栏作为一个整体吸顶：原先只让下载框 sticky，它会在滚动时盖住下方的发布者卡片 */

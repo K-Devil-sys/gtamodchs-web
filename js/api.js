@@ -1,5 +1,5 @@
 /* API 客户端 + 通用工具 */
-import { embedVideoUrl } from './video-player.js?v=92e94cce';
+import { embedVideoUrl } from './video-player.js?v=809e1500';
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -31,9 +31,12 @@ const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;   // 文件上传给 5 分钟
 const API_RETRY_DELAY_MS = 450;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 首屏基础请求不依赖后台等级规则，避免再多等一次串行往返
+const LEVEL_FREE_RE = /^\/?api\/(?:auth\/me|site\/meta|site\/stickers)(?:$|[?#])/;
+
 export async function api(path, options = {}) {
   // 等级规则先加载：页面拿到业务数据时，levelOf 已经能用后台配置
-  await ensureLevelConfig();
+  if (!LEVEL_FREE_RE.test(String(path))) await ensureLevelConfig();
   const { method = 'GET', body, form, headers = {}, timeout } = options;
   const cfg = { method, credentials: 'same-origin', headers: { ...headers } };
 
@@ -834,3 +837,6 @@ export function clearFieldError(el) {
     }
   }
 }
+
+// 模块加载即预热等级配置：首屏业务请求无需再等它，且不阻塞 meta / 登录态请求
+if (typeof window !== 'undefined' && typeof fetch === 'function') ensureLevelConfig();
