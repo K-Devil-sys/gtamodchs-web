@@ -165,6 +165,38 @@
   box-shadow: 0 0 0 22px color-mix(in srgb, var(--c, var(--brand)) 6%, transparent);
   background: radial-gradient(circle, color-mix(in srgb, var(--c, var(--brand)) 14%, transparent) 0%, transparent 68%);
 }
+/* 自动文字封面：沿用无封面背景，叠加资源标题或自定义文案 */
+.res-cover.is-auto { display: block; padding: 0; }
+.res-auto-cover {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; align-items: flex-end;
+  padding: 44px 16px 14px 18px;
+  pointer-events: none;
+}
+.res-auto-text {
+  position: relative; max-width: 100%; padding-left: 11px;
+  font-size: 17.5px; font-weight: 750; line-height: 1.38; letter-spacing: .01em;
+  color: color-mix(in srgb, var(--text) 88%, var(--c, var(--brand)));
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere; text-wrap: balance;
+  transition: transform .32s cubic-bezier(.2, .8, .3, 1);
+}
+.res-auto-text::before {
+  content: ""; position: absolute; left: 0; top: .18em; bottom: .18em; width: 3px;
+  background: var(--c, var(--brand)); opacity: .9;
+}
+.res-card:hover .res-auto-text { transform: translateY(-1px); }
+@media (max-width: 420px) {
+  .res-auto-cover { padding: 42px 14px 12px 15px; }
+  .res-auto-text { font-size: 16.5px; padding-left: 10px; }
+}
+/* 发布页 / 后台的文字封面预览容器（与卡片封面同高） */
+.res-cover-preview {
+  position: relative; width: 100%; overflow: hidden;
+  border: 1px solid var(--border); background: var(--surface);
+  --res-muted: color-mix(in srgb, var(--text-2) 82%, var(--text));
+}
+.res-cover-preview .res-cover { height: 142px; border-bottom: 0; }
 .res-emoji {
   position: relative; z-index: 1;
   width: 60px; height: 60px;
@@ -311,8 +343,8 @@
   .res-row-stats .res-row-dl { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .res-card, .res-emoji, .res-cover-img, .res-title { transition: none; }
-  .res-card:hover .res-emoji, .res-card:hover .res-cover-img { transform: none; }
+  .res-card, .res-emoji, .res-cover-img, .res-title, .res-auto-text { transition: none; }
+  .res-card:hover .res-emoji, .res-card:hover .res-cover-img, .res-card:hover .res-auto-text { transform: none; }
 }
 
 /* 精选大卡 */

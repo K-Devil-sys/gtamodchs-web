@@ -115,6 +115,9 @@ class SiteController
                 'points' => (int) $r['points'], 'downloads' => (int) $r['download_count'],
                 'views' => (int) $r['view_count'], 'size' => (int) $r['file_size'], 'type' => $r['file_type'],
                 'tags' => $r['tags'] ? array_map('trim', explode(',', $r['tags'])) : [],
+                'coverImage' => UploadController::imageUrl((string) ($r['cover_image'] ?? '')),
+                'coverAuto' => !empty($r['cover_auto']),
+                'coverText' => (string) ($r['cover_text'] ?? ''),
                 'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon'], 'color' => $r['cat_color']],
                 'author' => ['username' => $r['username'] ?? '已注销', 'avatar' => $r['avatar'] ?? null],
                 'org' => empty($r['org_name']) ? null : ['name' => $r['org_name'], 'slug' => $r['org_slug'], 'avatar' => $r['org_avatar'], 'color' => $r['org_color'], 'kind' => $r['org_kind'], 'kindLabel' => Orgs::kindLabel((string) $r['org_kind'])],
@@ -224,7 +227,8 @@ class SiteController
         }
         $rRows = DB::all(
             "SELECT r.id, r.title, r.summary, r.points, r.download_count, r.created_at,
-                    c.name AS cat_name, c.icon AS cat_icon, u.username
+                    r.cover_image, r.cover_auto, r.cover_text,
+                    c.name AS cat_name, c.icon AS cat_icon, c.color AS cat_color, u.username
              FROM resources r
              JOIN resource_categories c ON c.id = r.category_id
              LEFT JOIN users u ON u.id = r.user_id
@@ -237,8 +241,12 @@ class SiteController
             $resources[] = [
                 'id' => (int) $r['id'], 'title' => $r['title'], 'summary' => $r['summary'],
                 'points' => (int) $r['points'], 'downloads' => (int) $r['download_count'],
-                'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon']],
-                'author' => $r['username'] ?? '已注销', 'createdAt' => $r['created_at'],
+                'coverImage' => UploadController::imageUrl((string) ($r['cover_image'] ?? '')),
+                'coverAuto' => !empty($r['cover_auto']),
+                'coverText' => (string) ($r['cover_text'] ?? ''),
+                'category' => ['name' => $r['cat_name'], 'icon' => $r['cat_icon'], 'color' => $r['cat_color']],
+                'author' => ['username' => $r['username'] ?? '已注销'],
+                'createdAt' => $r['created_at'],
             ];
         }
 

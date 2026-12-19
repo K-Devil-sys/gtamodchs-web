@@ -9,10 +9,10 @@
    · 快捷键：Ctrl/⌘+S 触发 onSave
    只负责编辑器本身，业务字段收集与提交仍由调用方处理。
    ========================================================================== */
-import { api, md, toast, escapeHtml, linkifyMentionsHtml } from './api.js?v=63375fd8';
-import { attachMention } from './mention.js?v=63375fd8';
-import { compressImage } from './image-compress.js?v=63375fd8';
-import { renderStickersInHtml } from './stickers.js?v=63375fd8';
+import { api, md, toast, escapeHtml, linkifyMentionsHtml } from './api.js?v=92e94cce';
+import { attachMention } from './mention.js?v=92e94cce';
+import { compressImage } from './image-compress.js?v=92e94cce';
+import { renderStickersInHtml } from './stickers.js?v=92e94cce';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 

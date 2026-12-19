@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS resources (
   content        TEXT,
   cover_image    TEXT,
   banner_image   TEXT,
+  cover_auto     INTEGER NOT NULL DEFAULT 0,
+  cover_text     TEXT,
   category_id    INTEGER NOT NULL,
   user_id        INTEGER NOT NULL,
   org_id         INTEGER,

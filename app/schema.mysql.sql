@@ -112,6 +112,8 @@ CREATE TABLE IF NOT EXISTS resources (
   content        MEDIUMTEXT,
   cover_image    VARCHAR(300) DEFAULT NULL,
   banner_image   VARCHAR(300) DEFAULT NULL,
+  cover_auto     TINYINT NOT NULL DEFAULT 0,
+  cover_text     VARCHAR(120) DEFAULT NULL,
   category_id    INT UNSIGNED NOT NULL,
   user_id        INT UNSIGNED NOT NULL,
   org_id         INT UNSIGNED DEFAULT NULL,

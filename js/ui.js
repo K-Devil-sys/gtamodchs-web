@@ -1,6 +1,6 @@
-import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=63375fd8';
+import { api, escapeHtml, timeAgo, fmtNum, levelOf, toast, sanitizeHtml, plainText } from './api.js?v=92e94cce';
 // custom select (progressive enhancement): keep native select as data carrier, overlay an APG-compliant combobox
-import { initCustomSelects } from './select.js?v=63375fd8';
+import { initCustomSelects } from './select.js?v=92e94cce';
 // 主题模块按需加载：小站点覆盖升级时若漏传 js/theme.js，
 // 用静态 import 会让整个 ui.js 加载失败 → 全站空白。
 // 改成动态 import + 降级，最差情况只是"主题不生效"，站点照常可用。
@@ -8,7 +8,7 @@ let themeModPromise = null;
 
 function themeModule() {
   if (!themeModPromise) {
-    themeModPromise = import('./theme.js?v=63375fd8').catch((e) => {
+    themeModPromise = import('./theme.js?v=92e94cce').catch((e) => {
       console.warn('[theme] js/theme.js 未加载（可能未上传），已回退到默认样式', e);
       return {
         applyTheme: async () => {},
@@ -994,7 +994,7 @@ export async function initLayout(active = '') {
     }
 
     // 日间 / 夜间一键切换（动态加载，缺文件也不影响页面）
-    import('./mode-toggle.js?v=63375fd8')
+    import('./mode-toggle.js?v=92e94cce')
       .then((m) => m.initModeToggle([document.getElementById('nav-actions'), document.getElementById('mobile-actions')]))
       .catch(() => {});
 
@@ -1500,23 +1500,48 @@ export function timeAgoText(t) { return timeAgo(t); }
 export { toast };
 
 /* ---------------- 资源卡（列表通用） ---------------- */
+/* 自动文字封面：沿用无封面淡彩背景 + 标题/自定义文案，供卡片与发布页/后台预览共用 */
+export function autoCoverText(r) {
+  return String(r?.coverText || '').trim() || String(r?.title || '').trim();
+}
+function coverColorOf(cat) {
+  const c = String(cat?.color || '').trim();
+  return /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#7c5cff';
+}
+function resCoverBadgesHtml(cat, pinned = false) {
+  return `<span class="res-badges">
+      <span class="res-badges-left">
+        ${pinned ? `<span class="res-pin">${icon('pin', 11)} 置顶</span>` : ''}
+        ${cat?.name ? `<span class="res-cat"><i aria-hidden="true"></i><b>${escapeHtml(cat.name)}</b></span>` : ''}
+      </span>
+    </span>`;
+}
+export function resAutoCoverPreviewHtml({ title = '', coverText = '', category = {}, pinned = false } = {}) {
+  const cat = category || {};
+  const text = String(coverText || '').trim() || String(title || '').trim() || '资源标题预览';
+  return `<div class="res-cover is-auto" style="--c:${coverColorOf(cat)}">
+    <span class="res-auto-cover"><span class="res-auto-text">${escapeHtml(text)}</span></span>
+    ${resCoverBadgesHtml(cat, pinned)}
+  </div>`;
+}
 export function defaultResCard(r) {
   const free = !r.points;
   const cat = r.category || { name: '', icon: '📦', color: '#7c5cff' };
   const author = r.author || { username: '匿名' };
   const downloads = fmtNum(r.downloadCount ?? r.downloads);
+  const autoText = r.coverAuto ? autoCoverText(r) : '';
+  const isAuto = !!r.coverAuto && autoText !== '';
+  const coverCls = isAuto ? ' is-auto' : (r.coverImage ? ' has-img' : '');
+  const coverInner = isAuto
+    ? `<span class="res-auto-cover"${autoText === String(r.title || '').trim() ? ' aria-hidden="true"' : ''}><span class="res-auto-text">${escapeHtml(autoText)}</span></span>`
+    : (r.coverImage
+      ? `<img class="res-cover-bg" src="${escapeHtml(r.coverImage)}" alt="" aria-hidden="true" loading="lazy" decoding="async"><img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy" decoding="async">`
+      : `<span class="res-emoji" aria-hidden="true">${catIcon(cat.icon, cat)}</span>`);
   return `
-    <a class="res-card card card-hover reveal res-card-fn" href="resource.html?id=${r.id}" style="--c:${cat.color}">
-      <div class="res-cover${r.coverImage ? ' has-img' : ''}">
-        ${r.coverImage
-          ? `<img class="res-cover-bg" src="${escapeHtml(r.coverImage)}" alt="" aria-hidden="true" loading="lazy" decoding="async"><img class="res-cover-img" src="${escapeHtml(r.coverImage)}" alt="" loading="lazy" decoding="async">`
-          : `<span class="res-emoji" aria-hidden="true">${catIcon(cat.icon, cat)}</span>`}
-        <span class="res-badges">
-          <span class="res-badges-left">
-            ${r.pinned ? `<span class="res-pin">${icon('pin', 11)} 置顶</span>` : ''}
-            <span class="res-cat"><i aria-hidden="true"></i><b>${escapeHtml(cat.name)}</b></span>
-          </span>
-        </span>
+    <a class="res-card card card-hover reveal res-card-fn" href="resource.html?id=${r.id}" style="--c:${coverColorOf(cat)}">
+      <div class="res-cover${coverCls}">
+        ${coverInner}
+        ${resCoverBadgesHtml(cat, r.pinned)}
       </div>
       <div class="res-body">
         <div class="res-title">${escapeHtml(r.title)}</div>

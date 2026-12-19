@@ -129,6 +129,9 @@
 }
 .adm-field .textarea { min-height: 88px; line-height: 1.65; resize: vertical; }
 .adm-field-hint { font-size: 11.5px; color: var(--text-3); line-height: 1.55; }
+.adm-auto-cover { display: flex; flex-direction: column; gap: 10px; }
+.adm-auto-cover[hidden] { display: none !important; }
+.adm-auto-cover-preview { width: 100%; }
 .adm-count { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .adm-count.is-ok { color: var(--text-green); }
 .adm-count.is-bad { color: var(--text-red); }

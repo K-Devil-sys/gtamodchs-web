@@ -155,6 +155,40 @@ function ensure_user_level_override_column(): void
 }
 
 /**
+ * 老库升级：资源自动文字封面列（cover_auto / cover_text）。
+ * 与 db.schema_v2 分开，使用独立标记；旧站升级后也能补列。
+ */
+function ensure_resource_cover_auto_columns(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (Settings::get('db.resource_cover_auto_v1', '') === '1') return;
+        if (DB::driver() === 'sqlite') {
+            $cols = [];
+            foreach (DB::all('PRAGMA table_info(resources)') as $c) $cols[] = $c['name'] ?? '';
+            if (!in_array('cover_auto', $cols, true)) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN cover_auto INTEGER NOT NULL DEFAULT 0');
+            }
+            if (!in_array('cover_text', $cols, true)) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN cover_text TEXT');
+            }
+        } else {
+            if (!DB::val("SHOW COLUMNS FROM resources LIKE 'cover_auto'")) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN cover_auto TINYINT NOT NULL DEFAULT 0');
+            }
+            if (!DB::val("SHOW COLUMNS FROM resources LIKE 'cover_text'")) {
+                DB::conn()->exec('ALTER TABLE resources ADD COLUMN cover_text VARCHAR(120) DEFAULT NULL');
+            }
+        }
+        Settings::put('db.resource_cover_auto_v1', '1');
+    } catch (Throwable $e) {
+        app_log('ensure_resource_cover_auto_columns failed: ' . $e->getMessage());
+    }
+}
+
+/**
  * 老库升级：论坛回复与资源评论的图片附件列（images 存 JSON 图片键数组）
  * 一次性迁移，写 settings.db.comment_images_v1 标记；失败只记日志不阻断。
  */

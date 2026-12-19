@@ -1,10 +1,10 @@
-import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=63375fd8';
-import { icon, boardIcon, getSiteMeta, confirmDialog } from './ui.js?v=63375fd8';
-import { attachMention } from './mention.js?v=63375fd8';
-import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=63375fd8';
-import { sha256File } from './sha256.js?v=63375fd8';
-import { compressImage } from './image-compress.js?v=63375fd8';
-import { initVideoUploader } from './video-field.js?v=63375fd8';
+import { get, post, patch, api, apiUrl, toast, escapeHtml, fmtNum, fmtSize, md, sanitizeHtml, linkifyMentionsHtml, fieldError, clearFieldError } from './api.js?v=92e94cce';
+import { icon, boardIcon, getSiteMeta, confirmDialog, resAutoCoverPreviewHtml } from './ui.js?v=92e94cce';
+import { attachMention } from './mention.js?v=92e94cce';
+import { loadStickers, renderStickersInHtml, attachStickerPicker } from './stickers.js?v=92e94cce';
+import { sha256File } from './sha256.js?v=92e94cce';
+import { compressImage } from './image-compress.js?v=92e94cce';
+import { initVideoUploader } from './video-field.js?v=92e94cce';
 
 const DRAFT_TTL = 7 * 86400 * 1000;
 const LIB_SAVE_KEY = 'nebula.lib.saveOnUpload';
@@ -162,6 +162,12 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
   const titleCount = $('#pr-title-count');
   const summaryCount = $('#pr-summary-count');
   const contentCount = $('#pr-content-count');
+  const coverAutoToggle = $('#pr-cover-auto');
+  const coverTextInput = $('#pr-cover-text');
+  const coverTextCount = $('#pr-cover-text-count');
+  const autoCoverPanel = $('[data-pr-auto-cover]');
+  const coverPreview = $('[data-pr-cover-preview]');
+  const coverPickerWrap = $('.cd-img-picker[data-kind="cover"]');
 
   const draftKey = 'nebula.draft.resource.' + (me?.username || 'guest');
   let storageMode = { remote: false, ready: false, driver: 'local', ext: [], maxMb: 50 };
@@ -176,6 +182,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
   let draftTimer = 0;
   let popularTagsLoaded = false;
   const pickers = {};
+  let categories = [];
 
   /* ---------- 草稿偏好 ---------- */
   try { if (saveLib) saveLib.checked = localStorage.getItem(LIB_SAVE_KEY) !== '0'; } catch (_) {}
@@ -208,6 +215,24 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       summaryCount.classList.toggle('is-ok', sl >= 10);
     }
     if (contentCount) contentCount.textContent = `${contentInput.value.trim().length} 字`;
+    updateAutoCoverUI();
+  }
+  function selectedCategory() {
+    const id = String(catSel?.value || '');
+    return categories.find((c) => String(c.id) === id) || null;
+  }
+  function updateAutoCoverUI() {
+    const on = !!coverAutoToggle?.checked;
+    if (autoCoverPanel) autoCoverPanel.hidden = !on;
+    if (coverPickerWrap) coverPickerWrap.hidden = on;
+    if (coverTextCount) coverTextCount.textContent = `${String(coverTextInput?.value || '').length} / 60`;
+    if (on && coverPreview) {
+      coverPreview.innerHTML = resAutoCoverPreviewHtml({
+        title: titleInput?.value || '',
+        coverText: coverTextInput?.value || '',
+        category: selectedCategory() || { name: '', color: '#7c5cff' },
+      });
+    }
   }
   function setDraftState(text) { if (draftStateEl) draftStateEl.textContent = text || ''; }
 
@@ -271,6 +296,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       externalUrl: externalUrlInput.value, orgId: orgSel.value,
       demoVideo: demoVideoInput ? demoVideoInput.value.trim() : '',
       coverImage: $('#pr-cover-key').value, coverImageUrl: previewUrlOf('cover'),
+      coverAuto: coverAutoToggle?.checked ? '1' : '0',
+      coverText: coverTextInput ? coverTextInput.value : '',
       bannerImage: $('#pr-banner-key').value, bannerImageUrl: previewUrlOf('banner'),
     };
   }
@@ -280,6 +307,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       String(d.title || '').trim() || String(d.summary || '').trim() || String(d.content || '').trim()
       || String(d.tags || '').trim() || String(d.changelog || '').trim() || String(d.mirrorUrls || '').trim()
       || String(d.demoVideo || '').trim() || d.coverImage || d.bannerImage
+      || d.coverAuto === '1' || String(d.coverText || '').trim()
     );
   }
   function scheduleDraft() {
@@ -324,6 +352,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       if (d.categoryId && [...catSel.options].some((o) => o.value === String(d.categoryId))) catSel.value = String(d.categoryId);
       if (d.orgId && [...orgSel.options].some((o) => o.value === String(d.orgId))) orgSel.value = String(d.orgId);
       if (d.coverImage) pickers.cover?.set(d.coverImage || '', d.coverImageUrl || '');
+      if (coverAutoToggle) coverAutoToggle.checked = d.coverAuto === '1';
+      if (coverTextInput) coverTextInput.value = d.coverText || '';
       if (d.bannerImage) pickers.banner?.set(d.bannerImage || '', d.bannerImageUrl || '');
       if (demoVideoInput && d.demoVideo) {
         demoVideoInput.value = d.demoVideo;
@@ -357,6 +387,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     videoUploader?.refresh?.();
     catSel.value = '';
     if (orgSel && [...orgSel.options].some((o) => o.value === '')) orgSel.value = '';
+    if (coverAutoToggle) coverAutoToggle.checked = false;
+    if (coverTextInput) coverTextInput.value = '';
     pickers.cover?.set('', '');
     pickers.banner?.set('', '');
     previewPane.hidden = true;
@@ -720,6 +752,7 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     try {
       const d = await get('/api/resources/categories');
       const cats = d.items || [];
+      categories = cats;
       const keep = catSel.value;
       catSel.innerHTML = '<option value="">请选择分类</option>' + cats.map((c) =>
         `<option value="${Number(c.id)}">${escapeHtml(c.name || '')}</option>`
@@ -783,6 +816,9 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       videoUploader?.refresh?.();
       pickers.cover?.set(r.coverImageKey || '', r.coverImage || '');
       pickers.banner?.set(r.bannerImageKey || '', r.bannerImage || '');
+      if (coverAutoToggle) coverAutoToggle.checked = !!r.coverAuto;
+      if (coverTextInput) coverTextInput.value = r.coverText || '';
+      updateAutoCoverUI();
       if (r.org && r.org.id) {
         const oid = String(Number(r.org.id));
         if (![...orgSel.options].some((o) => o.value === oid)) {
@@ -849,6 +885,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     videoUploader?.refresh?.();
     if (catSel && [...catSel.options].some((o) => o.value === '')) catSel.value = '';
     if (orgSel && [...orgSel.options].some((o) => o.value === '')) orgSel.value = '';
+    if (coverAutoToggle) coverAutoToggle.checked = false;
+    if (coverTextInput) coverTextInput.value = '';
     pickers.cover?.set('', '');
     pickers.banner?.set('', '');
     if (saveLib) { try { saveLib.checked = localStorage.getItem(LIB_SAVE_KEY) !== '0'; } catch (_) {} }
@@ -920,6 +958,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
       clearFieldError(orgSel);
       orgSel.closest('.cs')?.querySelector('.cs-control')?.removeAttribute('aria-invalid');
     }
+    if (t === coverAutoToggle) updateAutoCoverUI();
+    if (t === catSel) updateAutoCoverUI();
     if (t.classList?.contains('is-invalid')) clearFieldError(t);
     markEdited();
   });
@@ -972,6 +1012,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
           externalUrl,
           demoVideo: demoVideoInput ? demoVideoInput.value.trim() : '',
           coverImage: $('#pr-cover-key').value,
+          coverAuto: !!(coverAutoToggle && coverAutoToggle.checked),
+          coverText: coverTextInput ? coverTextInput.value.trim() : '',
           bannerImage: $('#pr-banner-key').value,
         });
         published = true;
@@ -999,6 +1041,8 @@ export function initPublishResource({ root, me, editId = 0, orgPreset = '', onCa
     fd.append('externalUrl', externalUrl);
     fd.append('demoVideo', demoVideoInput ? demoVideoInput.value.trim() : '');
     fd.append('coverImage', $('#pr-cover-key').value || '');
+    fd.append('coverAuto', coverAutoToggle?.checked ? '1' : '0');
+    fd.append('coverText', coverTextInput ? coverTextInput.value.trim() : '');
     fd.append('bannerImage', $('#pr-banner-key').value || '');
     fd.append('changelog', changelogInput.value.trim());
     fd.append('mirrorUrls', mirrorsInput.value.trim());

@@ -52,6 +52,8 @@ if (Settings::get('db.schema_v2', '') !== '1') {
 }
 // 用户等级手动指定列：独立标记，老站升级也能补上
 ensure_user_level_override_column();
+// 资源自动文字封面列：独立标记，老站升级也能补上
+ensure_resource_cover_auto_columns();
 
 /* ---------------- 维护模式 ----------------
    开启后除"站点信息 / 登录 / 后台接口"外全部 503，

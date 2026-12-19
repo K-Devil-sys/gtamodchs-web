@@ -1,9 +1,9 @@
-import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, LEVELS, DEFAULT_LEVELS, refreshLevelConfig, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=63375fd8';
-import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds } from './ui.js?v=63375fd8';
-import { loadStickers, renderStickersInHtml } from './stickers.js?v=63375fd8';
-import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=63375fd8';
-import { initVideoUploader } from './video-field.js?v=63375fd8';
-import { mdEditorHtml, mdToolbarHtml, mountMdEditor } from './md-editor.js?v=63375fd8';
+import { get, post, patch, del, api, apiUrl, escapeHtml, fmtNum, fmtDate, fmtSize, timeAgo, toast, levelOf, LEVELS, DEFAULT_LEVELS, refreshLevelConfig, md, sanitizeHtml, linkifyMentionsHtml } from './api.js?v=92e94cce';
+import { getMe, avatarHtml, orgAvatarHtml, orgCoverUrl, isStaff, confirmDialog, formModal, icon, catIcon, boardIcon, bootTheme, richTextField, mountRichText, readRichText, iconPickerField, mountIconPicker, colorPickerField, mountColorPicker, builtinIcons, refreshIcons, bgPickerField, mountBgPicker, refreshBackgrounds, resAutoCoverPreviewHtml } from './ui.js?v=92e94cce';
+import { loadStickers, renderStickersInHtml } from './stickers.js?v=92e94cce';
+import { admImageField, mountAdmImageFields, setAdmImageField, bindModalKeys, loadDraft, saveDraft, clearDraft } from './admin-edit.js?v=92e94cce';
+import { initVideoUploader } from './video-field.js?v=92e94cce';
+import { mdEditorHtml, mdToolbarHtml, mountMdEditor } from './md-editor.js?v=92e94cce';
 
 const $ = (s) => document.querySelector(s);
 
@@ -93,7 +93,7 @@ new MutationObserver((muts) => {
 }).observe(document.body, { childList: true });
 await bootTheme();
 // 后台侧栏的日间 / 夜间切换按钮（放在侧栏头部，不再嵌入 Logo 链接内）
-import('./mode-toggle.js?v=63375fd8')
+import('./mode-toggle.js?v=92e94cce')
   .then((m) => m.initModeToggle([document.querySelector('.admin-side-head')]))
   .catch(() => {});
 const me = await getMe(true);
@@ -1242,6 +1242,24 @@ function openResourceEditor(item, afterSave, cats = []) {
                   <div class="adm-field-hint">资源卡片与列表缩略图；建议 16:9 横图</div>
                 </div>
                 <div class="adm-field">
+                  <span class="adm-field-label">文字封面（自动生成）</span>
+                  <label class="adm-check-row">
+                    <span class="adm-check-text"><b>启用自动文字封面</b><small>用无封面背景 + 标题/文案生成；启用后优先于上方封面图</small></span>
+                    <input type="checkbox" data-f="coverAuto" ${item?.coverAuto ? 'checked' : ''}>
+                  </label>
+                  <div class="adm-auto-cover" data-adm-auto-cover${item?.coverAuto ? '' : ' hidden'}>
+                    <div class="adm-auto-cover-preview res-cover-preview" data-adm-cover-preview aria-hidden="true"></div>
+                    <div class="adm-field">
+                      <div class="adm-field-head">
+                        <label class="adm-field-label" for="admr-cover-text">封面文案</label>
+                        <span class="adm-count" data-count-for="coverText"></span>
+                      </div>
+                      <input class="input" id="admr-cover-text" data-f="coverText" maxlength="60" placeholder="留空则使用资源标题" value="${escapeHtml(item?.coverText || '')}">
+                      <div class="adm-field-hint">留空时自动使用资源标题，最多 60 字。</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="adm-field">
                   <span class="adm-field-label">横幅图</span>
                   ${admImageField({ name: 'bannerImage', label: '横幅图', value: bannerKey, url: item?.bannerImage || '', shape: 'banner' })}
                   <div class="adm-field-hint">资源详情页顶部大图；建议 21:9 横图</div>
@@ -1307,9 +1325,26 @@ function openResourceEditor(item, afterSave, cats = []) {
     authorId: readVal('authorId'), orgId: readVal('orgId'),
     authorLabel: q('.user-picker-name')?.textContent || '',
     coverImage: readVal('coverImage'), coverImageUrl: imgUrlOf('coverImage'),
+    coverAuto: readVal('coverAuto'), coverText: readVal('coverText'),
     bannerImage: readVal('bannerImage'), bannerImageUrl: imgUrlOf('bannerImage'),
     demoVideo: readVal('demoVideo'),
   });
+
+  const autoCoverPanel = q('[data-adm-auto-cover]');
+  const autoCoverPreview = q('[data-adm-cover-preview]');
+  function refreshAdmAutoCover() {
+    const on = !!getEl('coverAuto')?.checked;
+    if (autoCoverPanel) autoCoverPanel.hidden = !on;
+    if (!on || !autoCoverPreview) return;
+    const catId = String(getEl('categoryId')?.value || '');
+    const c = (cats || []).find((x) => String(x.id) === catId);
+    autoCoverPreview.innerHTML = resAutoCoverPreviewHtml({
+      title: getEl('title')?.value || '',
+      coverText: getEl('coverText')?.value || '',
+      category: { name: c?.name || '', color: c?.color || '#7c5cff' },
+    });
+  }
+  refreshAdmAutoCover();
 
   let initialSnap = JSON.stringify(collect());
   const statusEl = q('[data-editor-status]');
@@ -1356,9 +1391,9 @@ function openResourceEditor(item, afterSave, cats = []) {
 
   /* 字数计数 */
   const MIN_LEN = { title: 4, summary: 10, content: 20 };
-  const MAX_LEN = { title: 100, summary: 300, content: 30000 };
+  const MAX_LEN = { title: 100, summary: 300, content: 30000, coverText: 60 };
   function updateCounters() {
-    ['title', 'summary', 'content', 'changelog', 'tags'].forEach((name) => {
+    ['title', 'summary', 'content', 'changelog', 'tags', 'coverText'].forEach((name) => {
       const el = getEl(name);
       const out = q(`[data-count-for="${name}"]`);
       if (!el || !out) return;
@@ -1370,6 +1405,9 @@ function openResourceEditor(item, afterSave, cats = []) {
         out.classList.toggle('is-bad', len > 200);
       } else if (name === 'changelog') {
         out.textContent = `${len}/10000 字`;
+      } else if (name === 'coverText') {
+        out.textContent = `${len}/60 字`;
+        out.classList.toggle('is-bad', len > 60);
       } else {
         const min = MIN_LEN[name] || 0;
         const max = MAX_LEN[name] || 0;
@@ -1521,6 +1559,7 @@ function openResourceEditor(item, afterSave, cats = []) {
       if (lbl) lbl.textContent = d.authorLabel;
     }
     updateCounters();
+    refreshAdmAutoCover();
     refreshTagChips();
     if (previewOpen) renderPreview();
     clearInvalidAll();
@@ -1529,11 +1568,15 @@ function openResourceEditor(item, afterSave, cats = []) {
 
   mask.addEventListener('input', (e) => {
     updateCounters();
+    if (e.target.matches?.('[data-f="title"], [data-f="coverText"]')) refreshAdmAutoCover();
     const wrap = e.target.closest?.('[data-field-wrap]');
     if (wrap) wrap.classList.remove('is-invalid');
     markEdited();
   });
-  mask.addEventListener('change', markEdited);
+  mask.addEventListener('change', (e) => {
+    markEdited();
+    if (e.target.matches?.('[data-f="coverAuto"], [data-f="categoryId"]')) refreshAdmAutoCover();
+  });
   mask.addEventListener('click', (e) => {
     if (e.target.closest('.user-picker-opt')) setTimeout(markEdited, 0);
   });
@@ -1587,6 +1630,7 @@ function openResourceEditor(item, afterSave, cats = []) {
       externalUrl: d.externalUrl, status: d.status, featured: d.featured === '1',
       orgId: Number(d.orgId) || 0,
       coverImage: d.coverImage || '', bannerImage: d.bannerImage || '',
+      coverAuto: d.coverAuto === '1', coverText: d.coverText || '',
       demoVideo: d.demoVideo || '',
     };
     const authorId = Number(d.authorId);

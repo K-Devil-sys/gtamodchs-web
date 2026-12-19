@@ -161,7 +161,7 @@ class ResourceController
                 . 'r.is_featured, r.pinned, r.comments_locked, r.file_name, r.file_size, r.file_type, '
                 . 'r.file_path, r.external_url, r.download_count, r.view_count, r.like_count, '
                 . 'r.comment_count, r.rating_count, r.rating_sum, r.created_at, r.updated_at, '
-                . 'r.user_id, r.category_id, r.cover_image, r.banner_image';
+                . 'r.user_id, r.category_id, r.cover_image, r.banner_image, r.cover_auto, r.cover_text';
         return "SELECT {$cols}, c.name AS cat_name, c.slug AS cat_slug, c.icon AS cat_icon, c.color AS cat_color,
                        u.username AS author_username, u.avatar AS author_avatar, u.role AS author_role,
                        u.points AS author_points, u.signature AS author_signature,
@@ -197,6 +197,8 @@ class ResourceController
             'bannerImage'   => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
             'coverImageKey'  => (string) ($r['cover_image'] ?? ''),
             'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
+            'coverAuto'      => !empty($r['cover_auto']),
+            'coverText'      => (string) ($r['cover_text'] ?? ''),
             'demoVideo'      => $demoVideoRaw,
             'demoVideos'     => $demoVideos,
             'demoVideoUrl'   => (string) ($demoVideos[0]['playUrl'] ?? ''),
@@ -652,6 +654,9 @@ class ResourceController
         $externalUrl = s_inp('externalUrl', 500);
         $coverImage = self::normalizeImage(inp('coverImage'), '封面图');
         $bannerImage = self::normalizeImage(inp('bannerImage'), '横幅图');
+        $coverAuto = b_inp('coverAuto') ? 1 : 0;
+        $coverText = s_inp('coverText', 60);
+        if ($coverText !== '') $coverText = sensitive_filter($coverText);
         $demoVideo = self::normalizeVideoList((string) (inp('demoVideo') ?? ''), '演示视频');
         $changelog = s_inp('changelog', 10000);
         try {
@@ -764,6 +769,8 @@ class ResourceController
             'content'       => $content,
             'cover_image'   => $coverImage ?: null,
             'banner_image'  => $bannerImage ?: null,
+            'cover_auto'    => $coverAuto,
+            'cover_text'    => $coverText !== '' ? $coverText : null,
             'demo_video'    => $demoVideo !== '' ? $demoVideo : null,
             'category_id'   => $categoryId,
             'user_id'       => (int) $u['id'],
@@ -828,6 +835,13 @@ class ResourceController
         $bannerImage = inp('bannerImage') !== null
             ? self::normalizeImage((string) inp('bannerImage'), '横幅图')
             : (string) ($r['banner_image'] ?? '');
+        $coverAuto = inp('coverAuto') !== null
+            ? (b_inp('coverAuto') ? 1 : 0)
+            : (int) ($r['cover_auto'] ?? 0);
+        $coverText = inp('coverText') !== null
+            ? s_inp('coverText', 60)
+            : (string) ($r['cover_text'] ?? '');
+        if (inp('coverText') !== null && $coverText !== '') $coverText = sensitive_filter($coverText);
         $version = inp('version') !== null ? s_inp('version', 50) : (string) ($r['version'] ?? '');
         $license = inp('license') !== null ? s_inp('license', 80) : (string) ($r['license'] ?? '');
         $externalUrl = inp('externalUrl') !== null
@@ -842,6 +856,8 @@ class ResourceController
             'content'     => $content,
             'cover_image'  => $coverImage ?: null,
             'banner_image' => $bannerImage ?: null,
+            'cover_auto'   => $coverAuto,
+            'cover_text'   => $coverText !== '' ? $coverText : null,
             'points'      => $points,
             'category_id' => $categoryId,
             'tags'        => $tags,

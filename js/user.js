@@ -1,7 +1,7 @@
-import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, levelByPoints, LEVELS, md } from './api.js?v=63375fd8';
-import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=63375fd8';
-import { compressImage } from './image-compress.js?v=63375fd8';
-import { getHistory, removeHistory, clearHistory } from './history.js?v=63375fd8';
+import { get, api, post, del, patch, escapeHtml, fmtNum, fmtDate, timeAgo, toast, qs, levelOf, levelByPoints, LEVELS, md } from './api.js?v=92e94cce';
+import { initLayout, avatarHtml, avatarUrl, orgAvatarHtml, icon, catIcon, boardIcon, resCard, confirmDialog, isStaff, siteName } from './ui.js?v=92e94cce';
+import { compressImage } from './image-compress.js?v=92e94cce';
+import { getHistory, removeHistory, clearHistory } from './history.js?v=92e94cce';
 
 const $ = (s) => document.querySelector(s);
 const me = await initLayout('');
@@ -265,6 +265,7 @@ async function loadTab(tab) {
           if (!d.items.length) return empty(body, '还没有收藏资源', '看到喜欢的资源点个收藏', '/resources.html');
           body.innerHTML = `<div class="res-grid">${d.items.map((r) => resCard({
             id: r.id, title: r.title, summary: r.summary, points: r.points, downloadCount: r.downloads,
+            coverImage: r.coverImage, coverAuto: r.coverAuto, coverText: r.coverText,
             rating: r.rating, tags: [], category: r.category, author: r.author,
           })).join('')}</div>`;
         } catch (e) {

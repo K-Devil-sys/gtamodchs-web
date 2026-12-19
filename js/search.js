@@ -1,5 +1,5 @@
-import { get, escapeHtml, fmtNum, timeAgo, toast, qs } from './api.js?v=63375fd8';
-import { initLayout, resCard, icon, boardIcon } from './ui.js?v=63375fd8';
+import { get, escapeHtml, fmtNum, timeAgo, toast, qs } from './api.js?v=92e94cce';
+import { initLayout, resCard, icon, boardIcon } from './ui.js?v=92e94cce';
 
 const $ = (s) => document.querySelector(s);
 await initLayout('');
@@ -120,7 +120,8 @@ function renderResults() {
       <div class="res-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:32px">
         ${resources.slice(0, 4).map((r) => resCard({
           id: r.id, title: r.title, summary: r.summary, points: r.points, downloadCount: r.downloads,
-          tags: [], category: { name: r.category.name, icon: r.category.icon, color: '#7c5cff' },
+          coverImage: r.coverImage, coverAuto: r.coverAuto, coverText: r.coverText,
+          tags: [], category: r.category || { name: '', icon: '', color: '#7c5cff' },
           author: { username: r.author },
         })).join('')}
       </div>`;

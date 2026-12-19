@@ -953,6 +953,8 @@ class AdminController
                 'bannerImage' => UploadController::imageUrl((string) ($r['banner_image'] ?? '')),
                 'coverImageKey' => (string) ($r['cover_image'] ?? ''),
                 'bannerImageKey' => (string) ($r['banner_image'] ?? ''),
+                'coverAuto' => !empty($r['cover_auto']),
+                'coverText' => (string) ($r['cover_text'] ?? ''),
                 'demoVideo' => (string) ($r['demo_video'] ?? ''),
                 'demoVideos' => ResourceController::parseVideoList((string) ($r['demo_video'] ?? '')),
                 'downloads' => (int) $r['download_count'], 'views' => (int) $r['view_count'],
@@ -1072,6 +1074,9 @@ class AdminController
         }
         $coverImage = ResourceController::normalizeImage(inp('coverImage'), '封面图');
         $bannerImage = ResourceController::normalizeImage(inp('bannerImage'), '横幅图');
+        $coverAuto = b_inp('coverAuto') ? 1 : 0;
+        $coverText = s_inp('coverText', 60);
+        if ($coverText !== '') $coverText = sensitive_filter($coverText);
         $demoVideo = ResourceController::normalizeVideoList((string) (inp('demoVideo') ?? ''), '演示视频');
 
         if (mb_strlen($title, 'UTF-8') < 4) fail('标题至少 4 个字');
@@ -1101,6 +1106,8 @@ class AdminController
             'mirror_urls' => $mirrorUrls !== '' ? $mirrorUrls : null,
             'cover_image' => $coverImage !== '' ? $coverImage : null,
             'banner_image' => $bannerImage !== '' ? $bannerImage : null,
+            'cover_auto' => $coverAuto,
+            'cover_text' => $coverText !== '' ? $coverText : null,
             'demo_video' => $demoVideo !== '' ? $demoVideo : null,
             'version' => s_inp('version', 40), 'license' => s_inp('license', 60),
             'points' => $points, 'tags' => s_inp('tags', 200),
@@ -1243,6 +1250,14 @@ class AdminController
                     $bi = ResourceController::normalizeImage($rawBi, '横幅图');
                     $data['banner_image'] = $bi !== '' ? $bi : null;
                 }
+            }
+            if (inp('coverAuto') !== null) {
+                $data['cover_auto'] = b_inp('coverAuto') ? 1 : 0;
+            }
+            if (inp('coverText') !== null) {
+                $ct = s_inp('coverText', 60);
+                if ($ct !== '') $ct = sensitive_filter($ct);
+                $data['cover_text'] = $ct !== '' ? $ct : null;
             }
             if (inp('demoVideo') !== null) {
                 $rawDv = trim((string) inp('demoVideo'));
